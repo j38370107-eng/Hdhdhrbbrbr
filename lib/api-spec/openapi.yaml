@@ -3,20 +3,23 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: PixelHumanizr Ultra API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: humanize
+    description: Pixel art humanization
+  - name: gallery
+    description: Gallery management
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +27,248 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /humanize:
+    post:
+      operationId: submitHumanize
+      tags: [humanize]
+      summary: Submit pixel art image for humanization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HumanizeInput"
+      responses:
+        "200":
+          description: Job submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HumanizeJob"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /jobs/{jobId}:
+    get:
+      operationId: getJob
+      tags: [humanize]
+      summary: Get humanization job status and result
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HumanizeJob"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /gallery:
+    get:
+      operationId: listGallery
+      tags: [gallery]
+      summary: List all gallery items
+      responses:
+        "200":
+          description: Gallery items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GalleryItem"
+    post:
+      operationId: saveGalleryItem
+      tags: [gallery]
+      summary: Save a humanized image to gallery
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GalleryItemInput"
+      responses:
+        "201":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GalleryItem"
+
+  /gallery/{id}:
+    get:
+      operationId: getGalleryItem
+      tags: [gallery]
+      summary: Get a gallery item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Gallery item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GalleryItem"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteGalleryItem
+      tags: [gallery]
+      summary: Delete a gallery item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    HumanizeSettings:
+      type: object
+      properties:
+        intensity:
+          type: string
+          enum: [gentle, medium, strong, extreme]
+          default: strong
+        edgeJitter:
+          type: boolean
+          default: true
+        ditherVariation:
+          type: boolean
+          default: true
+        errorInjection:
+          type: boolean
+          default: true
+        frequencyClean:
+          type: boolean
+          default: true
+        symmetryBreaker:
+          type: boolean
+          default: true
+        textureOverlay:
+          type: boolean
+          default: false
+
+    HumanizeInput:
+      type: object
+      required: [imageData]
+      properties:
+        imageData:
+          type: string
+          description: Base64-encoded PNG image data
+        filename:
+          type: string
+        settings:
+          $ref: "#/components/schemas/HumanizeSettings"
+
+    HumanizeJob:
+      type: object
+      required: [jobId, status]
+      properties:
+        jobId:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, done, error]
+        progressPercent:
+          type: ["integer", "null"]
+        resultImageData:
+          type: ["string", "null"]
+          description: Base64 PNG result (when status is done)
+        errorMessage:
+          type: ["string", "null"]
+        processingLog:
+          type: array
+          items:
+            type: string
+
+    GalleryItemInput:
+      type: object
+      required: [filename, resultImageData]
+      properties:
+        filename:
+          type: string
+        resultImageData:
+          type: string
+          description: Base64-encoded PNG of humanized image
+        originalImageData:
+          type: ["string", "null"]
+          description: Base64-encoded PNG of original image
+        settings:
+          $ref: "#/components/schemas/HumanizeSettings"
+        width:
+          type: ["integer", "null"]
+        height:
+          type: ["integer", "null"]
+
+    GalleryItem:
+      type: object
+      required: [id, filename, createdAt, resultImageData, width, height]
+      properties:
+        id:
+          type: integer
+        filename:
+          type: string
+        createdAt:
+          type: string
+        resultImageData:
+          type: string
+        originalImageData:
+          type: ["string", "null"]
+        settings:
+          $ref: "#/components/schemas/HumanizeSettings"
+        width:
+          type: integer
+        height:
+          type: integer
